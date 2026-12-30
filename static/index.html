@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gán nhãn benchmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button id="btnList" class="ghost" title="Danh sách trang (L)">☰</button>
+  <select id="setSel" title="Bộ dữ liệu"></select>
+  <div class="nav">
+    <button id="btnPrev" class="ghost" title="Trang trước (P)">‹</button>
+    <span id="pageName">–</span>
+    <button id="btnNext" class="ghost" title="Trang sau (N)">›</button>
+  </div>
+  <div id="statusSeg" class="seg" role="radiogroup" aria-label="Trạng thái trang">
+    <button data-s="todo">Chưa làm</button><button data-s="doing">Đang làm</button><button data-s="done">Xong</button><button data-s="skip">Bỏ qua</button>
+  </div>
+  <span id="saveState" class="muted"></span>
+  <span class="grow"></span>
+  <span id="progress" class="muted"></span>
+  <button id="btnUser" class="ghost" title="Đổi tên người gán"></button>
+  <button id="btnHelp" class="ghost" title="Phím tắt (?)">?</button>
+</header>
+
+<main id="main">
+  <aside id="drawer" hidden>
+    <div class="drawer-head">
+      <input id="search" placeholder="Tìm mã trang hoặc loại tài liệu">
+      <select id="filter">
+        <option value="">Mọi trạng thái</option><option value="todo">Chưa làm</option><option value="doing">Đang làm</option>
+        <option value="done">Xong</option><option value="skip">Bỏ qua</option><option value="pending">Còn block chưa chắc</option><option value="ref">Có layout người gán cũ</option>
+      </select>
+    </div>
+    <ol id="pageList"></ol>
+  </aside>
+
+  <section id="stageWrap">
+    <div id="tools" role="toolbar" aria-label="Công cụ">
+      <button data-mode="select" title="Chọn / sửa box (V)">Chọn</button>
+      <button data-mode="draw" title="Vẽ block mới (B)">Vẽ block</button>
+      <button data-mode="order" title="Bấm lần lượt các block để đặt thứ tự đọc (O)">Đặt thứ tự</button>
+      <span class="sep"></span>
+      <label title="Kéo một góc thì 2 góc kề đi theo, giữ hình chữ nhật"><input type="checkbox" id="optRect" checked> Giữ chữ nhật</label>
+      <label title="Hiện box từng chữ (W)"><input type="checkbox" id="optWords"> Box chữ</label>
+      <label title="Hiện layout người gán theo quy ước cũ (R)"><input type="checkbox" id="optRef"> Layout cũ</label>
+      <label title="Hiện số thứ tự đọc"><input type="checkbox" id="optRO" checked> Số thứ tự</label>
+      <span class="sep"></span>
+      <button id="btnFit" title="Vừa khung (F)">Vừa khung</button>
+      <button id="btnUndo" title="Hoàn tác (Ctrl+Z)">↶</button>
+      <button id="btnRedo" title="Làm lại (Ctrl+Shift+Z)">↷</button>
+    </div>
+    <svg id="stage" tabindex="0">
+      <g id="view">
+        <g id="rot"><image id="img" x="0" y="0"/></g>
+        <g id="layRef"></g><g id="layWords"></g><g id="layBlocks"></g><g id="layHandles"></g><g id="layDraft"></g>
+      </g>
+    </svg>
+    <div id="orderBar" hidden>Bấm các block theo thứ tự đọc. Đã chọn <b id="orderN">0</b>. <button id="orderDone">Xong (Enter)</button> <button id="orderCancel" class="ghost">Hủy (Esc)</button></div>
+    <div id="banner" hidden></div>
+  </section>
+
+  <aside id="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="blocks" aria-selected="true">Block <span id="nBlocks" class="count"></span></button>
+      <button role="tab" data-tab="table">Bảng</button>
+      <button role="tab" data-tab="page">Trang</button>
+    </nav>
+    <div id="tab-blocks" class="tabpane">
+      <div class="paneTools">
+        <button id="btnUseRef" class="ghost" title="Thay toàn bộ block bằng layout người gán cũ">Dùng layout cũ</button>
+        <button id="btnResetPseudo" class="ghost" title="Quay về nhãn giả của pipeline">Về nhãn giả</button>
+        <span class="grow"></span>
+        <span class="muted" id="pendInfo"></span>
+      </div>
+      <ol id="blockList"></ol>
+    </div>
+    <div id="tab-table" class="tabpane" hidden>
+      <div id="tableEmpty" class="emptyMsg">Chọn một block lớp <b>table</b> hoặc <b>chart</b> rồi mở tab này.</div>
+      <div id="tableUI" hidden>
+        <canvas id="tableCrop"></canvas>
+        <div class="paneTools wrap">
+          <button id="tMerge" title="Gộp các ô đang chọn (M)">Gộp ô</button>
+          <button id="tSplit" title="Tách ô gộp (S)">Tách ô</button>
+          <span class="sep"></span>
+          <button id="tRowAbove">+ Hàng trên</button><button id="tRowBelow">+ Hàng dưới</button><button id="tRowDel" class="danger">− Hàng</button>
+          <span class="sep"></span>
+          <button id="tColLeft">+ Cột trái</button><button id="tColRight">+ Cột phải</button><button id="tColDel" class="danger">− Cột</button>
+          <span class="sep"></span>
+          <button id="tHead" title="Đổi ô tiêu đề / ô thường">Tiêu đề</button>
+        </div>
+        <p class="hint">Bấm một ô để chọn, Shift+bấm để chọn vùng. Bấm đúp để sửa chữ; Enter lưu, Shift+Enter xuống dòng.</p>
+        <div id="gridWrap"><table id="grid"></table></div>
+        <details id="htmlBox"><summary>HTML</summary><textarea id="tableHtml" spellcheck="false"></textarea><button id="tApplyHtml">Áp dụng HTML</button></details>
+      </div>
+    </div>
+    <div id="tab-page" class="tabpane" hidden>
+      <dl id="pageMeta"></dl>
+      <label class="field">Ghi chú<textarea id="note" rows="4" placeholder="Ví dụ: ảnh mờ ở góc dưới, chữ ký đè lên bảng"></textarea></label>
+      <p><a id="exportLink" href="#">Tải các trang đã xong của bộ này (JSONL)</a></p>
+    </div>
+  </aside>
+</main>
+
+<dialog id="help">
+  <h2>Phím tắt</h2>
+  <table>
+    <tr><td>V / B / O</td><td>Chọn · Vẽ block · Đặt thứ tự đọc</td></tr>
+    <tr><td>N / P</td><td>Trang sau / trước (tự lưu)</td></tr>
+    <tr><td>Ctrl+S</td><td>Lưu</td></tr>
+    <tr><td>Ctrl+Z / Ctrl+Shift+Z</td><td>Hoàn tác / làm lại</td></tr>
+    <tr><td>Delete</td><td>Xóa block đang chọn</td></tr>
+    <tr><td>Alt+↑ / Alt+↓</td><td>Đưa block lên / xuống trong thứ tự đọc</td></tr>
+    <tr><td>Tab / Shift+Tab</td><td>Block sau / trước (khi không gõ chữ)</td></tr>
+    <tr><td>W / R / F</td><td>Box chữ · Layout cũ · Vừa khung</td></tr>
+    <tr><td>Kéo nền ảnh / lăn chuột</td><td>Dịch / phóng to</td></tr>
+    <tr><td>Space + kéo</td><td>Dịch ảnh ở mọi chế độ</td></tr>
+  </table>
+  <form method="dialog"><button>Đóng</button></form>
+</dialog>
+
+<script src="table.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
