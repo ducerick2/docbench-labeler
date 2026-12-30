@@ -146,8 +146,9 @@ const step = d => { const i = S.pages.findIndex(p => p.id === S.pageId) + d; if 
 function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; }
 const ptsAttr = P => P.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
 function applyView() { const v = S.view; $('#view').setAttribute('transform', `translate(${v.tx},${v.ty}) scale(${v.s})`); }
+const toolsH = () => $('#tools').getBoundingClientRect().height + 16;   // the toolbar wraps when the image area is narrow
 function fit() {
-  const r = $('#stage').getBoundingClientRect(), top = 56, pad = 16;
+  const r = $('#stage').getBoundingClientRect(), top = toolsH(), pad = 16;
   const s = Math.min((r.width - 2 * pad) / UW(), (r.height - top - pad) / UH());
   S.view = {s, tx: (r.width - UW() * s) / 2, ty: top + (r.height - top - pad - UH() * s) / 2};
   applyView(); renderStage();
@@ -281,8 +282,9 @@ function select(i, scrollStage = true) {
 function ensureVisible(i) {
   const r = stage.getBoundingClientRect(), [x0, y0, x1, y1] = bbox(upPts(S.blocks[i].quad)), v = S.view;
   const sx0 = x0 * v.s + v.tx, sx1 = x1 * v.s + v.tx, sy0 = y0 * v.s + v.ty, sy1 = y1 * v.s + v.ty;
-  if (sx0 < 0 || sx1 > r.width || sy0 < 56 || sy1 > r.height) {
-    v.tx = r.width / 2 - (x0 + x1) / 2 * v.s; v.ty = (r.height + 56) / 2 - (y0 + y1) / 2 * v.s; applyView(); renderStage();
+  const top = toolsH();
+  if (sx0 < 0 || sx1 > r.width || sy0 < top || sy1 > r.height) {
+    v.tx = r.width / 2 - (x0 + x1) / 2 * v.s; v.ty = (r.height + top) / 2 - (y0 + y1) / 2 * v.s; applyView(); renderStage();
   }
 }
 function setMode(m) {
@@ -523,6 +525,25 @@ function askUser() {
   S.user = u; localStorage.setItem('dbl.user', u); $('#btnUser').textContent = u;
 }
 
+// ---------- resizable areas ----------
+// drag a splitter to set a CSS width variable on #main; remembered in localStorage, double-click resets
+function splitter(h, cssVar, def, min, widthAt, key) {
+  const main = $('#main'), max = () => window.innerWidth - 360;
+  const set = w => { w = Math.round(Math.min(max(), Math.max(min, w))); main.style.setProperty(cssVar, w + 'px'); return w; };
+  const saved = +localStorage.getItem(key); if (saved) set(saved);
+  h.addEventListener('pointerdown', e => {
+    e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('active'); document.body.classList.add('resizing');
+    const mv = ev => { set(widthAt(ev)); cancelAnimationFrame(S.rafRs); S.rafRs = requestAnimationFrame(renderStage); };
+    const up = ev => {
+      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up);
+      h.classList.remove('active'); document.body.classList.remove('resizing');
+      localStorage.setItem(key, set(widthAt(ev))); fit(); renderTable();
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+  });
+  h.addEventListener('dblclick', () => { localStorage.removeItem(key); set(def); fit(); renderTable(); });
+}
+
 // ---------- wiring ----------
 function wire() {
   document.querySelectorAll('#tools [data-mode]').forEach(b => (b.onclick = () => setMode(b.dataset.mode)));
@@ -549,6 +570,8 @@ function wire() {
     const t = Table.parse($('#tableHtml').value); if (!t) { alert('Không đọc được <table> trong HTML này.'); return; }
     S.tsel = null; setTable(t);
   };
+  splitter($('#splitPanel'), '--panel-w', 480, 300, e => window.innerWidth - e.clientX, 'dbl.panelW');
+  splitter($('#splitDrawer'), '--drawer-w', 280, 180, e => e.clientX, 'dbl.drawerW');
   $('#btnHelp').onclick = () => $('#help').showModal();
   $('#btnUser').onclick = askUser;
   window.addEventListener('resize', () => fit());
