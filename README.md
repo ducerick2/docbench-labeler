@@ -36,7 +36,8 @@ Cần cho nhiều người dùng chung thì chạy `--host 0.0.0.0` trong mạng
 | Việc | Cách làm |
 |---|---|
 | Chọn block | bấm vào box trên ảnh hoặc vào thẻ bên phải. Tab / Shift+Tab chuyển block |
-| Sửa box | kéo góc (tròn) hoặc cạnh (vuông). Khi bật **Giữ chữ nhật**, box thẳng trục vẫn giữ hình chữ nhật. Kéo trong box đang chọn để dời cả box |
+| Sửa box | kéo góc (tròn, đánh số 1–4 theo hướng đọc: 1 = đầu dòng) hoặc cạnh (vuông). Kéo trong box đang chọn để dời cả box. Chế độ **▭ Chữ nhật** giữ box thẳng trục là hình chữ nhật; **◇ 4 góc tự do** (phím Q) hoặc giữ Shift khi kéo thì kéo riêng từng góc. Núm tròn xanh ngoài cạnh trên để xoay (Shift: bước 15°) |
+| Sửa 8 toạ độ | ô **Khung 4 góc** trong thẻ block đang chọn: gõ x, y của từng góc (px theo ảnh đang hiển thị); nút Về chữ nhật bao, Đổi góc đầu (chữ xoay 90°/180°), Lật trái-phải |
 | Vẽ block mới | phím **B**, kéo một khung. Block mới chèn ngay sau block đang chọn và lấy lớp vừa dùng gần nhất |
 | Đặt thứ tự đọc | phím **O**, bấm lần lượt các block theo thứ tự đúng, rồi Enter. Block chưa bấm giữ thứ tự cũ và xếp sau |
 | Đổi thứ tự từng block | kéo tay nắm ⠿ trên thẻ, hoặc Alt+↑ / Alt+↓ |
