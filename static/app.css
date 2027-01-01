@@ -79,6 +79,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .ref { fill: none; stroke: #00b8d9; stroke-width: 2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .reftxt { fill: #00b8d9; font-weight: 600; pointer-events: none; }
 .handle { fill: #fff; stroke: var(--amber); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: move; }
+.handle.free { fill: var(--amber); stroke: #fff; }
+.handle.rot { fill: #fff; stroke: var(--focus, #2463eb); cursor: grab; }
+.rotline { stroke: var(--focus, #2463eb); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 3 2; pointer-events: none; }
+.vno { fill: #fff; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.vno-bg { fill: var(--ink, #222); opacity: .8; pointer-events: none; }
 .draft { fill: rgba(232,163,23,.15); stroke: var(--amber); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 5 3; }
 
 /* panel */
@@ -146,3 +151,15 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .splitter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .12s; }
 .splitter:hover::after, .splitter.active::after { background: var(--focus); }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* quad editor in the selected card */
+.seg.mini button { padding: 3px 8px; }
+.seg.mini button[aria-checked="true"] { background: var(--ink); color: var(--white); }
+.quadBox { margin: 0 6px 6px; padding: 6px; border: 1px dashed var(--line); border-radius: 4px; font-size: 12px; }
+.quadBox .qhead { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.quadBox .qhead b { font-weight: 600; }
+.quadBox .qgrid { display: grid; grid-template-columns: auto 1fr 1fr; gap: 3px 6px; align-items: center; }
+.quadBox .qgrid span { color: var(--ink-2); }
+.quadBox input { width: 100%; min-width: 0; padding: 1px 4px; border: 1px solid var(--line); border-radius: 3px; font-variant-numeric: tabular-nums; }
+.quadBox .qacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.quadBox .qacts button { font-size: 12px; padding: 1px 6px; }

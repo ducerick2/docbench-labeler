@@ -15,6 +15,7 @@ const COLORS = {text: '#2f6fde', title: '#7a3fd1', list: '#1f9d6b', table: '#0f8
 const STATUS_VI = {todo: 'Chưa làm', doing: 'Đang làm', done: 'Xong', skip: 'Bỏ qua'};
 
 const S = {
+  quadFree: localStorage.getItem('dbl.quadFree') === '1',
   user: localStorage.getItem('dbl.user') || '', set: '', sets: {}, classes: DEFAULT_CLASSES, pages: [], pageId: null,
   page: null, W: 1, H: 1, L: 0, blocks: [], status: 'todo', note: '', rev: 0, sel: -1, mode: 'select',
   undo: [], redo: [], dirty: false, saveTimer: null, saving: null, view: {s: 1, tx: 0, ty: 0}, order: null,
@@ -187,8 +188,23 @@ function renderStage() {
       if (Math.hypot(a[0] - b[0], a[1] - b[1]) * S.view.s < 36) continue;
       el('rect', {class: 'handle', x: (a[0] + b[0]) / 2 - r, y: (a[1] + b[1]) / 2 - r, width: 2 * r, height: 2 * r, 'data-h': 'e' + j}, gH);
     }
-    P.forEach((p, j) => el('circle', {class: 'handle', cx: p[0], cy: p[1], r: r * 1.2, 'data-h': 'v' + j}, gH));
+    const free = S.quadFree || !isRect(P), c = [P.reduce((a, q) => a + q[0], 0) / 4, P.reduce((a, q) => a + q[1], 0) / 4];
+    P.forEach((p, j) => {
+      el('circle', {class: 'handle' + (free ? ' free' : ''), cx: p[0], cy: p[1], r: r * 1.2, 'data-h': 'v' + j}, gH);
+      // vertex number 1-4 (TL, TR, BR, BL in reading direction), placed outside the box
+      let dx = p[0] - c[0], dy = p[1] - c[1]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+      const x = p[0] + dx * 13 * k, y = p[1] + dy * 13 * k;
+      el('circle', {class: 'vno-bg', cx: x, cy: y, r: 7 * k}, gH);
+      const t = el('text', {class: 'vno', x, y, 'font-size': 10 * k}, gH); t.textContent = j + 1;
+    });
+    // rotation handle: outside the middle of the first edge (1 -> 2)
+    const m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2];
+    let nx = m[0] - c[0], ny = m[1] - c[1]; const nn = Math.hypot(nx, ny) || 1; nx /= nn; ny /= nn;
+    const hx = m[0] + nx * 26 * k, hy = m[1] + ny * 26 * k;
+    el('line', {class: 'rotline', x1: m[0], y1: m[1], x2: hx, y2: hy}, gH);
+    el('circle', {class: 'handle rot', cx: hx, cy: hy, r: r * 1.3, 'data-h': 'r0'}, gH).appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = 'Kéo để xoay khung (Shift: bước 15°)';
   }
+  updateQuadBox();
   $('#nBlocks').textContent = S.blocks.length;
 }
 function allWords() {
@@ -244,8 +260,14 @@ stage.addEventListener('pointermove', e => {
   const P0 = drag.P0; let P;
   if (drag.kind === 'move') P = P0.map(q => [q[0] + dx, q[1] + dy]);
   else {
-    const kind = drag.h[0], j = +drag.h[1], rect = $('#optRect').checked && isRect(P0);
-    if (rect) {
+    const kind = drag.h[0], j = +drag.h[1], rect = !S.quadFree && !e.shiftKey && !e.altKey && isRect(P0);
+    if (kind === 'r') {
+      const c = [P0.reduce((a, q) => a + q[0], 0) / 4, P0.reduce((a, q) => a + q[1], 0) / 4];
+      let ang = Math.atan2(p[1] - c[1], p[0] - c[0]) - Math.atan2(drag.start[1] - c[1], drag.start[0] - c[0]);
+      if (e.shiftKey) ang = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12);
+      const co = Math.cos(ang), si = Math.sin(ang);
+      P = P0.map(q => [c[0] + (q[0] - c[0]) * co - (q[1] - c[1]) * si, c[1] + (q[0] - c[0]) * si + (q[1] - c[1]) * co]);
+    } else if (rect) {
       let [x0, y0, x1, y1] = bbox(P0);
       if (kind === 'v') {
         const opp = P0[(j + 2) % 4], np = [P0[j][0] + dx, P0[j][1] + dy];
@@ -271,6 +293,11 @@ stage.addEventListener('pointerup', e => {
     const at = S.sel >= 0 ? S.sel + 1 : S.blocks.length;
     S.blocks.splice(at, 0, {cls: S.lastCls, quad: quadFromUp(rectPts(bb)), content: '', pending: false, origin: 'human', content_origin: 'human'});
     S.sel = at; changed(true); setMode('select'); focusContent();
+    if (!localStorage.getItem('dbl.quadHint')) {
+      localStorage.setItem('dbl.quadHint', '1');
+      banner('Chỉnh khung: kéo các góc 1–4; bật "◇ 4 góc tự do" (Q) hoặc giữ Shift khi kéo để kéo riêng từng góc; núm tròn xanh để xoay; ô "Khung 4 góc" trong thẻ block để gõ 8 toạ độ.',
+             [['Đã hiểu', () => {}]]);
+    }
   } else if (d.snapped) changed(false);
 });
 
@@ -361,6 +388,7 @@ function card(b, i) {
 }
 function markCard(scroll = false) {
   document.querySelectorAll('#blockList .card').forEach(c => c.classList.toggle('sel', +c.dataset.i === S.sel));
+  attachQuadBox();
   if (scroll && S.sel >= 0) { const c = document.querySelector(`#blockList .card[data-i="${S.sel}"]`); if (c) c.scrollIntoView({block: 'nearest'}); }
 }
 function focusContent() { const c = document.querySelector(`#blockList .card[data-i="${S.sel}"] textarea`); if (c && !c.disabled) c.focus(); }
@@ -392,6 +420,56 @@ function startCardDrag(ev, li, i) {
     pushUndo(); const [b] = S.blocks.splice(i, 1); S.blocks.splice(to, 0, b); S.sel = to; changed(true); markCard(true);
   };
   li.addEventListener('pointermove', move); li.addEventListener('pointerup', up);
+}
+
+// ---------- quad (4 corners = 8 numbers) ----------
+// The quad is stored normalised in the RAW image frame (TL, TR, BR, BL in reading direction). The editor shows pixel
+// coordinates in the frame drawn on screen (upright), i.e. what the labeller sees; quadFromUp converts back.
+function setQuadFree(v) {
+  S.quadFree = v; localStorage.setItem('dbl.quadFree', v ? '1' : '0');
+  document.querySelectorAll('#quadSeg button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.q === 'free') === v)));
+  renderStage();
+}
+function attachQuadBox() {
+  document.querySelectorAll('#blockList .quadBox').forEach(x => x.remove());
+  const li = S.sel >= 0 ? document.querySelector(`#blockList .card[data-i="${S.sel}"]`) : null;
+  if (!li || !S.blocks[S.sel]) return;
+  const box = document.createElement('div'); box.className = 'quadBox';
+  const head = document.createElement('div'); head.className = 'qhead';
+  head.innerHTML = '<b>Khung 4 góc</b><span class="muted">px theo ảnh đang hiển thị · góc 1 = đầu dòng chữ</span>';
+  const grid = document.createElement('div'); grid.className = 'qgrid';
+  const names = ['1 (trên-trái)', '2 (trên-phải)', '3 (dưới-phải)', '4 (dưới-trái)'];
+  for (let j = 0; j < 4; j++) {
+    const lab = document.createElement('span'); lab.textContent = names[j]; grid.append(lab);
+    for (const ax of [0, 1]) {
+      const inp = document.createElement('input'); inp.type = 'number'; inp.step = '1'; inp.dataset.j = j; inp.dataset.ax = ax;
+      inp.title = `${ax ? 'y' : 'x'} góc ${j + 1}`;
+      inp.addEventListener('change', () => {
+        const v = parseFloat(inp.value); if (!Number.isFinite(v)) return updateQuadBox();
+        const b = S.blocks[S.sel]; pushUndo();
+        const P = upPts(b.quad); P[j][ax] = Math.min(ax ? UH() : UW(), Math.max(0, v));
+        b.quad = quadFromUp(P); b.origin = 'human'; renderStage(); changed(false);
+      });
+      grid.append(inp);
+    }
+  }
+  const acts = document.createElement('div'); acts.className = 'qacts';
+  const op = (txt, tip, f) => { const x = document.createElement('button'); x.textContent = txt; x.title = tip;
+    x.onclick = ev => { ev.stopPropagation(); const b = S.blocks[S.sel]; pushUndo(); b.quad = quadFromUp(f(upPts(b.quad))); b.origin = 'human'; renderStage(); changed(false); };
+    acts.append(x); };
+  op('▭ Về chữ nhật bao', 'Thay bằng hình chữ nhật thẳng bao quanh 4 góc', P => rectPts(bbox(P)));
+  op('↻ Đổi góc đầu', 'Góc 1 chuyển sang góc kế tiếp (dùng khi chữ xoay 90°/180°: góc 1 phải là đầu dòng chữ)', P => [P[1], P[2], P[3], P[0]]);
+  op('⇆ Lật trái-phải', 'Đổi thứ tự 1↔2, 4↔3', P => [P[1], P[0], P[3], P[2]]);
+  box.append(head, grid, acts);
+  box.addEventListener('pointerdown', ev => ev.stopPropagation());
+  li.append(box); updateQuadBox();
+}
+function updateQuadBox() {
+  const b = S.blocks[S.sel]; if (!b) return;
+  const P = upPts(b.quad);
+  document.querySelectorAll('#blockList .quadBox input').forEach(inp => {
+    if (document.activeElement !== inp) inp.value = Math.round(P[+inp.dataset.j][+inp.dataset.ax]);
+  });
 }
 
 // ---------- table editor ----------
@@ -548,6 +626,8 @@ function splitter(h, cssVar, def, min, widthAt, key) {
 function wire() {
   document.querySelectorAll('#tools [data-mode]').forEach(b => (b.onclick = () => setMode(b.dataset.mode)));
   for (const id of ['optWords', 'optRef', 'optRO']) $('#' + id).onchange = renderStage;
+  document.querySelectorAll('#quadSeg button').forEach(b => (b.onclick = () => setQuadFree(b.dataset.q === 'free')));
+  setQuadFree(S.quadFree);
   $('#btnFit').onclick = fit; $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
   $('#btnPrev').onclick = () => step(-1); $('#btnNext').onclick = () => step(1);
   $('#btnList').onclick = () => { $('#drawer').hidden = !$('#drawer').hidden; renderPageList(); setTimeout(fit, 0); };
@@ -590,6 +670,7 @@ function wire() {
     const k = e.key.toLowerCase();
     if (tableOpen && k === 'm') return tableOp('merge');
     if (tableOpen && k === 's') return tableOp('split');
+    if (k === 'q') { setQuadFree(!S.quadFree); return; }
     if (k === 'v') setMode('select'); else if (k === 'b') setMode('draw'); else if (k === 'o') setMode('order');
     else if (k === 'n') step(1); else if (k === 'p') step(-1); else if (k === 'f') fit();
     else if (k === 'w') { $('#optWords').checked = !$('#optWords').checked; renderStage(); }
